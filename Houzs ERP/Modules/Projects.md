@@ -3,7 +3,7 @@ tags:
   - houzs
   - module
   - projects
-updated: 2026-06-05
+updated: 2026-06-08
 ---
 
 # Projects
@@ -1282,3 +1282,56 @@ filename to download (auth-protected R2 via `api.fetchBlobUrl`);
 image attachments still show a thumbnail in the Name cell. Trash
 icon on the right deletes via the existing confirmation dialog.
 `RowActionsMenu` import removed.
+
+
+## Finance Ledger — one cost line per category, receipts preserved (2026-06-08)
+
+The cost side of the Finance Ledger moved to a **one-editable-line-
+per-category** model so receipts stop getting dropped on edits.
+
+### Receipt-loss fix
+
+`replaceCategoryAmount` (the Financial Snapshot click-to-edit) used
+to delete every non-auto line in a category and re-insert one
+consolidated line **without `r2_key`**, silently discarding the
+attached receipt. Now:
+
+- exactly one existing line -> `PATCH /api/projects/finance/lines/:id`
+  in place (keeps `r2_key`, `file_name`, `mime_type`, line identity)
+- many lines -> consolidate, but carry the first line's receipt
+  forward onto the merged row
+- zero lines / amount 0 -> archive as before
+
+### No duplicate categories
+
+`AddFinanceLineForm` receives a `usedCategories` set and hides any
+category that already has a non-auto cost line, so a category can
+never get a second line. When all are used it shows an
+"edit the existing row" notice instead of an empty dropdown.
+
+### "Cost lines" section + edit-row upload
+
+The bottom section (was "Attachments", receipt-only) is renamed
+**Cost lines** and now lists *every* non-auto, non-`source` cost
+line -- with or without a receipt -- each editable.
+`EditFinanceLineRow` gained a file input that uploads via
+`PUT /api/projects/:id/finance/upload` and patches `r2_key` /
+`file_name` / `mime_type`, so any existing line can attach or
+replace its receipt; leaving the file empty preserves the current
+one. The auto cost-line engine (`recomputeAutoCostLines`) is
+untouched -- it only ever rewrites `auto_source` rows.
+
+### Crew info card on the logistics picker
+
+`LogisticsScheduleSection` renders a `CrewInfoCard` (phone + IC)
+under each selected setup/dismantle driver/helper, read from the
+existing `/api/fleet/staff` payload (no extra request). Pay rates
+are deliberately not surfaced in the project view. See
+[[Logistics & Fleet#Driver App — searchable My Projects + calendar (2026-06-08)]].
+
+### Calendar mobile fit + spec strip order
+
+The office `ProjectsCalendarView` no longer scrolls horizontally on
+mobile -- the seven columns shrink to fit (see
+[[Decisions#2026-06-08 — Project calendar fits the viewport on mobile (reverts the scroll)]]).
+The detail spec strip reorders to **Duration -> Start -> End**.

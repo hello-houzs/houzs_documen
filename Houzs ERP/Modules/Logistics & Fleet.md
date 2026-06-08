@@ -4,7 +4,7 @@ tags:
   - module
   - logistics
   - fleet
-updated: 2026-05-21
+updated: 2026-06-08
 ---
 
 # Logistics & Fleet
@@ -349,3 +349,36 @@ the Events tab to render two different shapes.
 
 - [[ASSR]] for the underlying `assr_logistics` schema and per-case
   inline `LogisticsRow` editor
+
+
+## Driver App — searchable My Projects + calendar (2026-06-08)
+
+The driver-facing **My Projects** screen
+(`frontend/src/pages/DriverProjects.tsx`, fed by
+`GET /api/driver/projects`) gained search and a calendar, both
+client-side -- no backend change, the list endpoint already returns
+the phase datetimes (`setup_*`, `dismantle_*`, `start_date`,
+`end_date`, `my_phases`).
+
+- **Search** filters by name, venue, address, brand, code, or state.
+- **List / Calendar toggle** stored in the URL (`?view=calendar`),
+  per the URL-is-state convention.
+- **Month calendar** is built from the driver's own crewed phases:
+  each `my_phases` entry buckets onto every day in its
+  `setup_*` / `dismantle_*` range (falling back to `start_date` /
+  `end_date`). Setup days dot accent, dismantle days dot amber;
+  tapping a day opens an agenda of that day's projects, each linking
+  to `/driver/projects/:id`. "Today" is computed in `APP_TZ`
+  (GMT+8); phase dates bucket on the `slice(0,10)` wall-clock day,
+  matching `formatDate`'s wall-clock handling.
+
+### Self-service name edit
+
+`PATCH /api/fleet/me` now allows `name` alongside the contact fields
+(`phone`, `emergency_contact_name`, `emergency_contact_phone`);
+salary / type / role stay office-only (`PATCH /api/fleet/staff/:id`,
+`users.manage`). `DriverProfile` adds a Name field and calls
+`auth.reload()` after save so the header and nav reflect the change
+immediately. The office-side crew picker that surfaces the same
+`/api/fleet/staff` profiles lives in
+[[Projects#Crew info card on the logistics picker]].

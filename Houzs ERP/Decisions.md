@@ -3,7 +3,7 @@ tags:
   - houzs
   - decisions
   - adr
-updated: 2026-06-05
+updated: 2026-06-08
 ---
 
 # Decisions
@@ -1763,3 +1763,53 @@ the user was in UTC.
 
 See [[Architecture#GMT+8 timezone — global sweep (2026-06-05)]] for
 the call-site list.
+
+
+---
+
+## 2026-06-08 — API base URL never collapses to same-origin in prod
+
+`frontend/src/api/client.ts` and `frontend/src/portal/portalApi.ts`
+both resolved their base as `VITE_API_URL || ""`. When a deployed
+build shipped with `VITE_API_URL` unset, the empty base sent every
+call **same-origin to the Cloudflare Pages host** instead of the
+Worker. Pages' SPA fallback (`/* /index.html 200`) answers any
+unmatched path with `index.html`, so:
+
+- a JSON `GET` returned HTML and `res.json()` threw
+  `Unexpected token '<', "<!doctype "...` — the customer portal
+  rendered its "Unavailable" error state
+- a `POST` to a static asset returned **405**, surfacing as the
+  intermittent sign-in failure
+
+**Decision:** a shared resolver `frontend/src/lib/apiBase.ts` exports
+`API_BASE_URL`, which **never falls back to `""` in a production
+build** — it uses the known Worker origin
+(`https://autocount-sync-api.houzs-erp.workers.dev`) when
+`VITE_API_URL` is missing. Dev still resolves to `""` (Vite proxy /
+local `.env`); an explicit `VITE_API_URL` always wins.
+
+**Why a code fallback and not just the CI var:** `VITE_API_URL` is
+injected from a GitHub Actions *variable* (`vars.VITE_API_URL` in
+`deploy.yml`) and is gitignored locally, so a misconfigured run can
+silently ship a same-origin bundle. The fallback makes the frontend
+resilient to that; setting the Actions variable remains the
+first-line config. See [[Architecture]] for the Pages + Worker
+two-origin topology.
+
+---
+
+## 2026-06-08 — Project calendar fits the viewport on mobile (reverts the scroll)
+
+Reverses the 2026-06-05 "mobile horizontal scroll" decision above.
+The `overflow-x-auto` wrapper + inner `min-w-[1024px]` made the
+month grid scroll sideways on phones; the team preferred the seven
+day columns **shrink to fit** the viewport instead. Both classes
+were removed, so the grid always fills its container at every width
+(the desktop `lg:min-w-0` behaviour was already this).
+
+**Trade-off accepted:** narrow cells truncate project pills more on
+phones — the same readability concern the scroll originally solved —
+but "fits on screen, no sideways scroll" won. Only the office
+[[Projects]] calendar (`ProjectsCalendarView`) changed; the new
+driver-app calendar was built fit-to-width from the start.
